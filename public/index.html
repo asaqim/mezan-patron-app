@@ -382,6 +382,7 @@
 
     <div class="card" id="measureCard" style="display:none;">
       <h2><span class="num">4</span> Mesures (cm)</h2>
+      <div id="standardSizeBox"></div>
       <div id="importMeasureNotice"></div>
       <div class="measure-wrap">
         <div class="silhouette-box"><div class="stage" id="silhouetteStage"></div></div>
@@ -626,6 +627,52 @@ const GARMENTS = {
     ]
   }
 };
+
+/* ================= TAILLES STANDARDS (S/M/L/XL) ================= */
+// Tables de mesures-type (tour de poitrine, épaules, manche, longueur) par vêtement et par taille.
+// Seuls les vêtements listés ici proposent le raccourci "Taille standard" dans le formulaire de mesures ;
+// pour les autres, la prise de mesure individuelle reste la seule méthode (c'est le cas pour la plupart
+// des vêtements traditionnels marocains, taillés sur-mesure et non normalisés en S/M/L/XL).
+// Les champs non couverts par la table (ex. tour de taille, tour de cou) restent vides : ils seront
+// estimés automatiquement par le patron à partir du tour de poitrine, comme pour toute mesure manquante.
+const STANDARD_SIZES = {
+  pull_h: {
+    label: 'Pull homme — coupe droite, col rond',
+    sizes: {
+      S:  {poitrine:96,  epaules:40, manche:60, longueur_vetement:64},
+      M:  {poitrine:104, epaules:43, manche:62, longueur_vetement:66},
+      L:  {poitrine:112, epaules:46, manche:63, longueur_vetement:68},
+      XL: {poitrine:120, epaules:49, manche:64, longueur_vetement:70}
+    }
+  }
+};
+function renderStandardSizeBox(){
+  const box = document.getElementById('standardSizeBox');
+  if(!box) return;
+  const g = currentGarment();
+  const std = g ? STANDARD_SIZES[g.id] : null;
+  if(!std){ box.innerHTML=''; return; }
+  const opts = Object.keys(std.sizes).map(k=>`<option value="${k}">${k}</option>`).join('');
+  box.innerHTML = `<div class="notice" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <span>📏 <span class="fr">Taille standard disponible (${esc(std.label)})</span><span class="ar" style="margin-left:4px;">قياس موحد متوفر</span> :</span>
+    <select id="stdSizeSelect" style="width:auto;">${opts}</select>
+    <button class="btn btn-secondary" style="width:auto;" onclick="applyStandardSize()">Appliquer <span class="ar" style="font-size:.78rem;">تطبيق</span></button>
+  </div>`;
+}
+function applyStandardSize(){
+  const g = currentGarment();
+  const std = g && STANDARD_SIZES[g.id];
+  if(!std) return;
+  const size = document.getElementById('stdSizeSelect').value;
+  const vals = std.sizes[size];
+  if(!vals) return;
+  let applied = 0;
+  Object.entries(vals).forEach(([key,v])=>{
+    const inp = document.querySelector(`#measureFields [data-field="${key}"]`);
+    if(inp){ inp.value = v; applied++; }
+  });
+  toast(`📏 Taille ${size} appliquée (${applied} mesure(s)). Ajustez si besoin selon le client.`);
+}
 
 /* ================= PHOTO HELPERS ================= */
 let tempPhotos = { client:null, tissu:null };
@@ -901,6 +948,7 @@ function renderMeasureForm(){
   document.getElementById('measureCard').style.display='block';
   document.getElementById('orderCard').style.display='block';
   document.getElementById('saveBtn').style.display='block';
+  renderStandardSizeBox();
 
   let allKeys = [];
   let html = '';
@@ -1815,7 +1863,7 @@ const GARMENT_PATTERN_MAP = {
   survetement_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:true,ouverture:true,poches:true,
     fields:{P:'poitrine',T:'taille',LT:'longueur_vetement',LM:'manche',EP:'epaules'},
     pantalon:{fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou',CHEVILLE:'cheville'}}},
-  tricot_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
+  tricot_h:{engine:'haut',mode:'moderne',manche:'kimono',capuche:false,ouverture:false,poches:false,
     fields:{P:'poitrine',LT:'longueur_tricot',LM:'manche',EP:'epaules'}},
   tshirt_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
     fields:{P:'poitrine',T:'taille',LT:'longueur_tshirt',LM:'manche',C:'cou',EP:'epaules'}},
@@ -1864,7 +1912,7 @@ const GARMENT_PATTERN_MAP = {
     fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_robe',LM:'manche',BR:'bras',EP:'epaules',HP:'hauteur_poitrine',EcP:'ecart_poitrine'}},
   abaya_moderne:{engine:'haut',mode:'moderne',manche:'kimono',capuche:false,ouverture:true,poches:false,
     fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',C:'cou',EP:'epaules'}},
-  tricot_f:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
+  tricot_f:{engine:'haut',mode:'moderne',manche:'kimono',capuche:false,ouverture:false,poches:false,
     fields:{P:'poitrine',LT:'longueur_tricot',LM:'manche',EP:'epaules'}},
   tshirt_f:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
     fields:{P:'poitrine',T:'taille',LT:'longueur_tshirt',LM:'manche',C:'cou',EP:'epaules'}},
