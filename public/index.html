@@ -572,7 +572,7 @@ const GARMENTS = {
       {id:'pull_h', label:'Pull / Sweat', groups:[{title:null, fields:['poitrine','taille','epaules','manche','cou','longueur_vetement']}]},
       {id:'pyjama_h', label:'Pyjama', groups:[{title:'Haut', fields:['poitrine','taille','epaules','manche','cou']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon','cuisse','genou','cheville']}]},
       {id:'survetement_h', label:'Survêtement', groups:[{title:'Haut', fields:['poitrine','taille','epaules','manche','longueur_vetement']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon','cuisse','genou','cheville']}]},
-      {id:'tricot_h', label:'Tricot de corps', groups:[{title:null, fields:['poitrine','epaules','longueur_tricot']}]},
+      {id:'tricot_h', label:'Tricot de corps', groups:[{title:null, fields:['poitrine','epaules','manche','longueur_tricot']}]},
       {id:'tshirt_h', label:'T-shirt', groups:[{title:null, fields:['cou','poitrine','taille','epaules','manche','longueur_tshirt']}]},
       {id:'short_h', label:'Short', groups:[{title:null, fields:['taille','bassin','longueur_short','cuisse']}]}
     ]
@@ -599,7 +599,7 @@ const GARMENTS = {
       {id:'blouse', label:'Blouse', groups:[{title:null, fields:['cou','poitrine','taille','epaules','manche','bras','longueur_chemise']}]},
       {id:'robe_soiree', label:'Robe de soirée', groups:[{title:null, fields:['longueur_robe','poitrine','taille','bassin','epaules','manche','bras','longueur_dos','hauteur_poitrine','ecart_poitrine']}]},
       {id:'abaya_moderne', label:'Abaya moderne', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','poignet','cou']}]},
-      {id:'tricot_f', label:'Tricot / Débardeur', groups:[{title:null, fields:['poitrine','epaules','longueur_tricot']}]},
+      {id:'tricot_f', label:'Tricot / Débardeur', groups:[{title:null, fields:['poitrine','epaules','manche','longueur_tricot']}]},
       {id:'tshirt_f', label:'T-shirt', groups:[{title:null, fields:['cou','poitrine','taille','epaules','manche','longueur_tshirt']}]},
       {id:'short_f', label:'Short', groups:[{title:null, fields:['taille','bassin','longueur_short','cuisse']}]},
       {id:'culotte', label:'Culotte', groups:[{title:null, fields:['taille','bassin','longueur_culotte']}]},
@@ -1815,8 +1815,8 @@ const GARMENT_PATTERN_MAP = {
   survetement_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:true,ouverture:true,poches:true,
     fields:{P:'poitrine',T:'taille',LT:'longueur_vetement',LM:'manche',EP:'epaules'},
     pantalon:{fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou',CHEVILLE:'cheville'}}},
-  tricot_h:{engine:'haut',mode:'moderne',manche:'sans',capuche:false,ouverture:false,poches:false,
-    fields:{P:'poitrine',LT:'longueur_tricot',EP:'epaules'}},
+  tricot_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
+    fields:{P:'poitrine',LT:'longueur_tricot',LM:'manche',EP:'epaules'}},
   tshirt_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
     fields:{P:'poitrine',T:'taille',LT:'longueur_tshirt',LM:'manche',C:'cou',EP:'epaules'}},
   short_h:{engine:'pantalon',fields:{T:'taille',B:'bassin',LP:'longueur_short',CUISSE:'cuisse'}},
@@ -1864,8 +1864,8 @@ const GARMENT_PATTERN_MAP = {
     fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_robe',LM:'manche',BR:'bras',EP:'epaules',HP:'hauteur_poitrine',EcP:'ecart_poitrine'}},
   abaya_moderne:{engine:'haut',mode:'moderne',manche:'kimono',capuche:false,ouverture:true,poches:false,
     fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',C:'cou',EP:'epaules'}},
-  tricot_f:{engine:'haut',mode:'moderne',manche:'sans',capuche:false,ouverture:false,poches:false,
-    fields:{P:'poitrine',LT:'longueur_tricot',EP:'epaules'}},
+  tricot_f:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
+    fields:{P:'poitrine',LT:'longueur_tricot',LM:'manche',EP:'epaules'}},
   tshirt_f:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
     fields:{P:'poitrine',T:'taille',LT:'longueur_tshirt',LM:'manche',C:'cou',EP:'epaules'}},
   short_f:{engine:'pantalon',fields:{T:'taille',B:'bassin',LP:'longueur_short',CUISSE:'cuisse'}},
@@ -2062,6 +2062,14 @@ function patronOptionsPanel(cfg, fiche){
     </div>
     ${cfg.engine==='haut'&&cfg.capuche!==undefined? `<div class="field"><label><span class="fr">Capuche</span><span class="ar">القبة</span></label>
       <select id="poCapuche"><option value="oui" ${(o.capuche!==false)?'selected':''}>Oui</option><option value="non" ${(o.capuche===false)?'selected':''}>Non</option></select></div>`:''}
+    ${cfg.engine==='haut'? `<div class="field"><label><span class="fr">Encolure / Col</span><span class="ar">الرقبة / الياقة</span></label>
+      <select id="poEncolure">
+        <option value="ronde" ${(o.encolure||'ronde')==='ronde'?'selected':''}>Ronde</option>
+        <option value="V" ${o.encolure==='V'?'selected':''}>En V</option>
+        <option value="carree" ${o.encolure==='carree'?'selected':''}>Carrée</option>
+      </select></div>
+      <div class="field"><label><span class="fr">Largeur du col (cm)</span><span class="ar">عرض الياقة</span></label>
+      <input type="number" id="poLargeurCol" step="0.5" min="0" value="${o.largeurCol!=null?o.largeurCol:4}"></div>`:''}
     ${(cfg.engine==='jupe' || (cfg.engine==='haut' && fiche.genre==='femme'))? `<div class="field"><label><span class="fr">Pince ${cfg.engine==='jupe'?'taille':'poitrine'}</span><span class="ar">${cfg.engine==='jupe'?'بنس الخصر':'بنس الصدر'}</span></label>
       <select id="poPince"><option value="oui" ${(o.pince!==false)?'selected':''}>Oui</option><option value="non" ${(o.pince===false)?'selected':''}>Non</option></select></div>`:''}
     <div class="field"><label><span class="fr">Laize du tissu (cm)</span><span class="ar">عرض القماش</span></label>
@@ -2193,7 +2201,9 @@ function regenererPatron(){
     capuche: document.getElementById('poCapuche') ? document.getElementById('poCapuche').value==='oui' : undefined,
     pince: document.getElementById('poPince') ? document.getElementById('poPince').value==='oui' : undefined,
     laize: document.getElementById('poLaize') ? parseInt(document.getElementById('poLaize').value,10)||140 : undefined,
-    quantite: document.getElementById('poQuantite') ? parseInt(document.getElementById('poQuantite').value,10)||1 : undefined
+    quantite: document.getElementById('poQuantite') ? parseInt(document.getElementById('poQuantite').value,10)||1 : undefined,
+    encolure: document.getElementById('poEncolure') ? document.getElementById('poEncolure').value : undefined,
+    largeurCol: document.getElementById('poLargeurCol') ? parseFloat(document.getElementById('poLargeurCol').value)||4 : undefined
   };
   renderPatronBody(c, f, cfg);
 }
