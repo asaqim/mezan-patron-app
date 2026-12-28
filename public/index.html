@@ -259,6 +259,11 @@
   .ldate.soon{ background:#fff4e0; color:#a06a0a; }
   .ldate.ok{ background:#e6f3ee; color:var(--ok); }
 
+  .statut-badge{ font-size:.74rem; font-weight:700; padding:3px 10px; border-radius:20px; white-space:nowrap; display:inline-block; }
+  .statut-badge.en_cours{ background:#fff4e0; color:#a06a0a; }
+  .statut-badge.pret{ background:#e6f3ee; color:var(--ok); }
+  .statut-badge.livre{ background:var(--cream-2); color:var(--ink-soft); }
+
   .tab-badge{
     background:var(--terracotta); color:#fff; font-size:.68rem; font-weight:700; border-radius:10px;
     padding:1px 6px; margin-left:4px; vertical-align:middle;
@@ -400,6 +405,10 @@
           </div>
         </div>
       </div>
+      <div class="field">
+        <label><span class="fr">Quantité demandée</span><span class="ar">الكمية المطلوبة</span></label>
+        <input type="number" id="inQuantite" min="1" step="1" value="1">
+      </div>
       <div class="row2">
         <div class="field">
           <label><span class="fr">Date de commande</span><span class="ar">تاريخ الطلب</span></label>
@@ -465,8 +474,9 @@
       <button class="close-x" onclick="closeModal()">✕</button>
     </div>
     <div id="ficheModalBody"></div>
-    <div class="btn-row no-print" id="ficheOuterActions" style="margin-top:14px;">
+    <div class="btn-row no-print" id="ficheOuterActions" style="margin-top:14px; flex-wrap:wrap;">
       <button class="btn btn-secondary" onclick="window.print()">🖨️ Imprimer / PDF</button>
+      <button class="btn btn-secondary" onclick="refaireFiche(currentFicheRef.clientId, currentFicheRef.ficheId)">🔄 Refaire (erreur de mesure)</button>
       <button class="btn btn-danger" onclick="deleteCurrentFiche()">🗑️ Supprimer</button>
     </div>
   </div>
@@ -931,6 +941,8 @@ function saveFiche(){
     style: state.style,
     garmentId: state.garmentId,
     garmentLabel: g.label,
+    quantite: parseInt(document.getElementById('inQuantite').value,10) || 1,
+    statut: 'en_cours',
     measurements,
     reference_tissu: document.getElementById('inTissu').value.trim(),
     photo_tissu: tempPhotos.tissu || null,
@@ -964,6 +976,7 @@ function resetForm(){
   document.getElementById('inAvance').value='';
   document.getElementById('inNotes').value='';
   document.getElementById('inDateLivraison').value='';
+  document.getElementById('inQuantite').value='1';
   document.getElementById('importMeasureNotice').innerHTML='';
   tempPhotos = { client:null, tissu:null };
   removePhoto('client'); removePhoto('tissu');
@@ -984,6 +997,8 @@ function exportExcel(){
       rows.push({
         'Nom': c.nom, 'Téléphone': c.telephone,
         'Vêtement': f.garmentLabel, 'Genre': f.genre, 'Style': f.style,
+        'Quantité': f.quantite||1,
+        'Statut': statutInfo(f.statut).fr,
         'Date commande': fmtDate(f.date_commande), 'Date livraison': f.date_livraison?fmtDate(f.date_livraison):'',
         'Tissu': f.reference_tissu||'', 'Prix total': f.prix_total||0, 'Avance': f.avance||0,
         'Reste': Math.max((f.prix_total||0)-(f.avance||0),0),
@@ -1036,44 +1051,74 @@ function importBackupFile(evt){
 /* ================= LIVRAISONS ================= */
 function renderLivraisons(){
   const today = new Date(); today.setHours(0,0,0,0);
-  let items = [];
+  let prets = [], attente = [];
   DB.clients.forEach(c=>{
     c.fiches.forEach(f=>{
+      const statut = f.statut||'en_cours';
+      if(statut==='livre') return; // déjà livré, plus rien à suivre
+      if(statut==='pret'){
+        prets.push({client:c, fiche:f});
+        return;
+      }
       if(f.date_livraison){
         const d = new Date(f.date_livraison+'T00:00:00');
         const diffDays = Math.round((d-today)/86400000);
-        items.push({client:c, fiche:f, diffDays});
+        attente.push({client:c, fiche:f, diffDays});
       }
     });
   });
-  items.sort((a,b)=>a.diffDays-b.diffDays);
+  prets.sort((a,b)=>(a.fiche.savedAt||0)-(b.fiche.savedAt||0));
+  attente.sort((a,b)=>a.diffDays-b.diffDays);
   const list = document.getElementById('livraisonsList');
-  if(items.length===0){
+  if(prets.length===0 && attente.length===0){
     list.innerHTML = `<div class="empty-state"><div class="ico">📅</div>Aucune livraison planifiée.</div>`;
     return;
   }
-  list.innerHTML = items.map(it=>{
-    let cls='ok', label=fmtDate(it.fiche.date_livraison);
-    if(it.diffDays<0){ cls='overdue'; label='En retard ('+Math.abs(it.diffDays)+'j)'; }
-    else if(it.diffDays<=3){ cls='soon'; label= it.diffDays===0? "Aujourd'hui" : 'Dans '+it.diffDays+'j'; }
-    return `<div class="livraison-item" onclick="openClient('${it.client.id}'); setTimeout(()=>openFiche('${it.client.id}','${it.fiche.id}'),0)">
+  let html='';
+  if(prets.length){
+    html += `<h3 style="margin:2px 0 6px; color:var(--green-dark); font-size:.9rem;">✅ Prêts — en attente de livraison <span class="ar" style="font-size:.74rem;font-weight:400;">جاهزة — في انتظار التسليم</span></h3>`;
+    html += prets.map(it=>`<div class="livraison-item" onclick="openClient('${it.client.id}'); setTimeout(()=>openFiche('${it.client.id}','${it.fiche.id}'),0)">
       <div>
         <div class="lname">${esc(it.client.nom)}</div>
-        <div class="lgarment">${esc(it.fiche.garmentLabel)} · 📞 ${esc(it.client.telephone)}</div>
+        <div class="lgarment">${esc(it.fiche.garmentLabel)}${it.fiche.quantite>1?' × '+it.fiche.quantite:''} · 📞 ${esc(it.client.telephone)}</div>
         <div class="btn-row no-print" style="margin-top:6px;">
           <button class="btn btn-ghost" style="width:auto;padding:2px 8px;" onclick="event.stopPropagation(); callClient('${it.client.telephone}')">📞</button>
-          <button class="btn btn-ghost" style="width:auto;padding:2px 8px;" onclick="event.stopPropagation(); notifyReady('${it.client.id}','${it.fiche.id}')">✅ Prêt</button>
-          <button class="btn btn-ghost" style="width:auto;padding:2px 8px;" onclick="event.stopPropagation(); notifyDelay('${it.client.id}','${it.fiche.id}')">📅 Délai</button>
+          <button class="btn btn-ghost" style="width:auto;padding:2px 8px;" onclick="event.stopPropagation(); notifyReady('${it.client.id}','${it.fiche.id}')">💬 Prêt</button>
+          <button class="btn btn-ghost" style="width:auto;padding:2px 8px;" onclick="event.stopPropagation(); setFicheStatut('${it.client.id}','${it.fiche.id}','livre')">📦 Livré</button>
         </div>
       </div>
-      <span class="ldate ${cls}">${label}</span>
-    </div>`;
-  }).join('');
+      <span class="statut-badge pret">✅ Prêt</span>
+    </div>`).join('');
+  }
+  if(attente.length){
+    html += `<h3 style="margin:14px 0 6px; color:var(--green-dark); font-size:.9rem;">📅 En cours — échéances <span class="ar" style="font-size:.74rem;font-weight:400;">قيد الإنجاز — الآجال</span></h3>`;
+    html += attente.map(it=>{
+      let cls='ok', label=fmtDate(it.fiche.date_livraison);
+      if(it.diffDays<0){ cls='overdue'; label='En retard ('+Math.abs(it.diffDays)+'j)'; }
+      else if(it.diffDays<=3){ cls='soon'; label= it.diffDays===0? "Aujourd'hui" : 'Dans '+it.diffDays+'j'; }
+      return `<div class="livraison-item" onclick="openClient('${it.client.id}'); setTimeout(()=>openFiche('${it.client.id}','${it.fiche.id}'),0)">
+        <div>
+          <div class="lname">${esc(it.client.nom)}</div>
+          <div class="lgarment">${esc(it.fiche.garmentLabel)}${it.fiche.quantite>1?' × '+it.fiche.quantite:''} · 📞 ${esc(it.client.telephone)}</div>
+          <div class="btn-row no-print" style="margin-top:6px;">
+            <button class="btn btn-ghost" style="width:auto;padding:2px 8px;" onclick="event.stopPropagation(); callClient('${it.client.telephone}')">📞</button>
+            <button class="btn btn-ghost" style="width:auto;padding:2px 8px;" onclick="event.stopPropagation(); setFicheStatut('${it.client.id}','${it.fiche.id}','pret')">✅ Terminé</button>
+            <button class="btn btn-ghost" style="width:auto;padding:2px 8px;" onclick="event.stopPropagation(); notifyDelay('${it.client.id}','${it.fiche.id}')">📅 Délai</button>
+          </div>
+        </div>
+        <span class="ldate ${cls}">${label}</span>
+      </div>`;
+    }).join('');
+  }
+  list.innerHTML = html;
 }
 function updateLivraisonBadge(){
   const today = new Date(); today.setHours(0,0,0,0);
   let count = 0;
   DB.clients.forEach(c=> c.fiches.forEach(f=>{
+    const statut = f.statut||'en_cours';
+    if(statut==='livre') return;
+    if(statut==='pret'){ count++; return; }
     if(f.date_livraison){
       const d = new Date(f.date_livraison+'T00:00:00');
       const diffDays = Math.round((d-today)/86400000);
@@ -1121,20 +1166,25 @@ function openClient(id){
   const photoHtml = c.photo ? `<img src="${c.photo}" class="photo-thumb" style="width:50px;height:50px;">` : '';
   const fichesHtml = c.fiches.slice().reverse().map(f=>{
     const reste = Math.max((f.prix_total||0)-(f.avance||0),0);
+    const st = statutInfo(f.statut);
     return `<div class="fiche-item" onclick="event.stopPropagation(); openFiche('${c.id}','${f.id}')">
       <div class="head">
         <div>
-          <div class="garment">${esc(f.garmentLabel)} <span style="font-weight:400;color:#9b8b78;">(${genreLabel(f.genre)})</span></div>
+          <div class="garment">${esc(f.garmentLabel)} <span style="font-weight:400;color:#9b8b78;">(${genreLabel(f.genre)})</span>${f.quantite>1?` <span style="font-weight:400;color:#9b8b78;">× ${f.quantite}</span>`:''}</div>
           <div class="date">Commandé le ${fmtDate(f.date_commande)}${f.date_livraison? ' · Livraison '+fmtDate(f.date_livraison):''}</div>
         </div>
         ${reste>0?`<span class="reste-badge due">${reste.toFixed(0)} DH dû</span>`:`<span class="reste-badge clear">Soldé</span>`}
       </div>
+      <div style="margin-top:4px;"><span class="statut-badge ${st.cls}">${st.emoji} ${st.fr}</span></div>
       ${f.reference_tissu?`<div class="tags">🧵 ${esc(f.reference_tissu)}</div>`:''}
-      <div class="btn-row no-print" style="margin-top:8px;">
+      <div class="btn-row no-print" style="margin-top:8px; flex-wrap:wrap;">
         <button class="btn btn-ghost" style="width:auto;" onclick="event.stopPropagation(); callClient('${c.telephone}')">📞 Appeler</button>
         <button class="btn btn-ghost" style="width:auto;" onclick="event.stopPropagation(); whatsClient('${c.telephone}','')">💬 WhatsApp</button>
-        <button class="btn btn-ghost" style="width:auto;" onclick="event.stopPropagation(); openFiche('${c.id}','${f.id}')">👁️ Voir mesures</button>
         <button class="btn btn-ghost" style="width:auto;" onclick="event.stopPropagation(); openPatron('${c.id}','${f.id}')">🧵 Patron</button>
+        ${f.statut==='en_cours'?`<button class="btn btn-ghost" style="width:auto;" onclick="event.stopPropagation(); setFicheStatut('${c.id}','${f.id}','pret')">✅ Terminé</button>`:''}
+        ${f.statut==='pret'?`<button class="btn btn-ghost" style="width:auto;" onclick="event.stopPropagation(); setFicheStatut('${c.id}','${f.id}','livre')">📦 Livré</button>`:''}
+        <button class="btn btn-ghost" style="width:auto;" onclick="event.stopPropagation(); refaireFiche('${c.id}','${f.id}')">🔄 Refaire</button>
+        <button class="btn btn-ghost" style="width:auto; color:var(--danger);" onclick="event.stopPropagation(); if(deleteFiche('${c.id}','${f.id}')) openClient('${c.id}');">🗑️ Supprimer</button>
       </div>
     </div>`;
   }).join('');
@@ -1168,6 +1218,7 @@ function openFiche(clientId, ficheId){
   g.groups.forEach(gr=> gr.fields.forEach(k=>allKeys.push(k)));
   const rows = allKeys.map(k=>`<tr><td>${FIELD_DEFS[k].fr} <span class="ar" style="font-size:.75rem;color:#9b8b78;">(${FIELD_DEFS[k].ar})</span></td><td class="val">${f.measurements[k]!=null? f.measurements[k]+' cm':'—'}</td></tr>`).join('');
   const reste = Math.max((f.prix_total||0)-(f.avance||0),0);
+  const st = statutInfo(f.statut);
 
   document.getElementById('ficheModalBody').innerHTML = `
     <div id="printSheet">
@@ -1179,7 +1230,10 @@ function openFiche(clientId, ficheId){
           ${f.date_livraison?`<div>Livraison prévue : ${fmtDate(f.date_livraison)}</div>`:''}
         </div>
       </div>
-      <div style="margin:6px 0;"><b>${esc(f.garmentLabel)}</b> — ${genreLabel(f.genre)}, ${f.style==='artisanal'?'Artisanal':'Moderne'}</div>
+      <div style="margin:6px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div><b>${esc(f.garmentLabel)}</b> — ${genreLabel(f.genre)}, ${f.style==='artisanal'?'Artisanal':'Moderne'}${f.quantite>1?` · Qté : <b>${f.quantite}</b>`:''}</div>
+        <span class="statut-badge ${st.cls}">${st.emoji} ${st.fr} <span class="ar" style="font-size:.72rem;">${st.ar}</span></span>
+      </div>
       ${f.reference_tissu?`<div style="margin-bottom:6px;">🧵 Tissu : ${esc(f.reference_tissu)}</div>`:''}
       <div class="print-photos">
         ${c.photo?`<img src="${c.photo}" title="Client">`:''}
@@ -1190,6 +1244,11 @@ function openFiche(clientId, ficheId){
         <button class="btn btn-secondary" style="width:auto;" onclick="notifyReady('${c.id}','${f.id}')">✅ Produit prêt (WhatsApp)</button>
         <button class="btn btn-secondary" style="width:auto;" onclick="notifyDelay('${c.id}','${f.id}')">📅 Changer délai (WhatsApp)</button>
         <button class="btn btn-secondary" style="width:auto;" onclick="openPatron('${c.id}','${f.id}')">🧵 Patron de coupe</button>
+      </div>
+      <div class="btn-row no-print" style="margin:0 0 10px; flex-wrap:wrap;">
+        ${f.statut!=='en_cours'?`<button class="btn btn-ghost" style="width:auto;" onclick="setFicheStatut('${c.id}','${f.id}','en_cours')">↩️ Rouvrir (en cours)</button>`:''}
+        ${f.statut==='en_cours'?`<button class="btn btn-secondary" style="width:auto;" onclick="setFicheStatut('${c.id}','${f.id}','pret')">✅ Marquer terminé (en attente de livraison)</button>`:''}
+        ${f.statut==='pret'?`<button class="btn btn-secondary" style="width:auto;" onclick="setFicheStatut('${c.id}','${f.id}','livre')">📦 Marquer livré</button>`:''}
       </div>
       <table class="measure-table">${rows}</table>
       <div class="money-row"><span>Prix total</span><span>${(f.prix_total||0).toFixed(0)} DH</span></div>
@@ -1207,15 +1266,63 @@ function closeModal(){
   currentFicheRef = null;
   renderClients();
 }
-function deleteCurrentFiche(){
-  if(!currentFicheRef) return;
-  if(!confirm('Supprimer définitivement cette fiche ?')) return;
-  const c = DB.clients.find(x=>x.id===currentFicheRef.clientId);
-  c.fiches = c.fiches.filter(f=>f.id!==currentFicheRef.ficheId);
+function deleteFiche(clientId, ficheId){
+  const c = DB.clients.find(x=>x.id===clientId);
+  if(!c) return false;
+  const f = c.fiches.find(x=>x.id===ficheId);
+  if(!confirm('Supprimer définitivement cette fiche'+(f?' ('+f.garmentLabel+')':'')+' ?\nUtile en cas d\'erreur de mesure — pensez plutôt à « 🔄 Refaire » si vous voulez corriger sans tout retaper.')) return false;
+  c.fiches = c.fiches.filter(x=>x.id!==ficheId);
   saveDB();
   updateLivraisonBadge();
+  toast('🗑️ Fiche supprimée.');
+  return true;
+}
+function deleteCurrentFiche(){
+  if(!currentFicheRef) return;
+  if(deleteFiche(currentFicheRef.clientId, currentFicheRef.ficheId)) closeModal();
+}
+
+/* ================= STATUT (en cours / terminé-attente livraison / livré) ================= */
+function statutInfo(s){
+  if(s==='pret') return {fr:'Terminé — en attente de livraison', ar:'جاهز — في انتظار التسليم', cls:'pret', emoji:'✅'};
+  if(s==='livre') return {fr:'Livré', ar:'تم التسليم', cls:'livre', emoji:'📦'};
+  return {fr:'En cours', ar:'قيد الإنجاز', cls:'en_cours', emoji:'🔧'};
+}
+function setFicheStatut(clientId, ficheId, statut){
+  const c = DB.clients.find(x=>x.id===clientId);
+  const f = c && c.fiches.find(x=>x.id===ficheId);
+  if(!c||!f) return;
+  f.statut = statut;
+  saveDB();
+  updateLivraisonBadge();
+  toast(statutInfo(statut).emoji+' Statut mis à jour : '+statutInfo(statut).fr);
+  if(currentFicheRef && currentFicheRef.clientId===clientId && currentFicheRef.ficheId===ficheId){
+    openFiche(clientId, ficheId);
+  } else if(document.getElementById('view-livraisons').classList.contains('active')){
+    renderLivraisons();
+  } else if(openClientId===clientId){
+    openClient(clientId);
+  }
+}
+
+/* ================= REFAIRE UNE FICHE (erreur de mesure / à recommencer) ================= */
+function refaireFiche(clientId, ficheId){
+  const c = DB.clients.find(x=>x.id===clientId);
+  const f = c && c.fiches.find(x=>x.id===ficheId);
+  if(!c||!f) return;
+  if(!confirm('Créer une nouvelle fiche pré-remplie à partir de « '+f.garmentLabel+' » (mesures, tissu...) pour la corriger ou la refaire ?')) return;
   closeModal();
-  toast('Fiche supprimée.');
+  switchTab('new');
+  document.getElementById('inPhone').value = c.telephone;
+  onPhoneInput();
+  setGenre(f.genre);
+  setStyle(f.style);
+  selectGarment(f.garmentId);
+  tryImportPreviousMeasurements();
+  if(f.reference_tissu) document.getElementById('inTissu').value = f.reference_tissu;
+  if(f.quantite) document.getElementById('inQuantite').value = f.quantite;
+  toast('🔄 Nouvelle fiche pré-remplie — vérifiez/corrigez les mesures puis enregistrez.');
+  window.scrollTo({top:0, behavior:'smooth'});
 }
 function deleteClient(clientId){
   if(!confirm('Supprimer ce client et toutes ses fiches ?')) return;
@@ -1585,14 +1692,15 @@ function montageJupe(opts, hasDarts){
 }
 
 /* ---------- plan de coupe (optimisation sur laize) + estimation de métrage ---------- */
-function planDeCoupeEtMetrage(groups, laizeCm){
+function planDeCoupeEtMetrage(groups, laizeCm, quantite){
+  const qte = Math.max(1, parseInt(quantite,10)||1);
   const items=[];
   groups.forEach(g=>{
     g.pieces.forEach(piece=>{
       const geo = patronBuildGeometry(piece, g.valCouture, g.valOurlet);
       const bb = ptBbox(geo.cut);
       const m = piece.name.match(/×\s*(\d+)/);
-      const n = m ? parseInt(m[1],10) : 1;
+      const n = (m ? parseInt(m[1],10) : 1) * qte;
       for(let i=0;i<n;i++) items.push({name:piece.name, geo, bb, w:bb.w, h:bb.h});
     });
   });
@@ -1618,7 +1726,7 @@ function planDeCoupeEtMetrage(groups, laizeCm){
       <text x="${p.x*scale+4}" y="${p.y*scale+11}" font-size="8.5" font-family="sans-serif" fill="#2b2420">${esc(p.name.replace(/\(.*?\)/,'').trim())}</text>`;
   });
   const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="auto" style="max-width:${Math.min(W,620)}px; background:#fdfaf4;">${body}</svg>`;
-  return {metres:metresAvecMarge, laizeCm, svg, totalHeightCm:+totalHeightCm.toFixed(1), nbPieces:items.length};
+  return {metres:metresAvecMarge, laizeCm, svg, totalHeightCm:+totalHeightCm.toFixed(1), nbPieces:items.length, quantite:qte};
 }
 
 /* =====================================================================
@@ -1838,6 +1946,9 @@ function patronOptionsPanel(cfg, fiche){
     <div class="field"><label><span class="fr">Laize du tissu (cm)</span><span class="ar">عرض القماش</span></label>
       <select id="poLaize">${[110,140,150,160].map(w=>`<option value="${w}" ${(o.laize||140)==w?'selected':''}>${w} cm</option>`).join('')}</select>
     </div>
+    <div class="field"><label><span class="fr">Quantité à couper</span><span class="ar">عدد القطع</span></label>
+      <input type="number" id="poQuantite" min="1" step="1" value="${o.quantite || fiche.quantite || 1}">
+    </div>
   </div>
   <button class="btn btn-secondary no-print" onclick="regenererPatron()">🔄 Régénérer avec ces options <span class="ar" style="font-size:.78rem;">إعادة الحساب</span></button>`;
 }
@@ -1915,7 +2026,8 @@ function validerMesuresEstimees(){
 function renderPatronBody(c, f, cfg){
   const groups = buildPatronGroups(c, f);
   const laize = (window.patronOverrides && window.patronOverrides.laize) || 140;
-  const plan = planDeCoupeEtMetrage(groups, laize);
+  const quantite = (window.patronOverrides && window.patronOverrides.quantite) || f.quantite || 1;
+  const plan = planDeCoupeEtMetrage(groups, laize, quantite);
   const body = document.getElementById('patronModalBody');
   body.innerHTML = `
     <div style="margin-bottom:4px;"><b>${esc(c.nom)}</b> — ${esc(f.garmentLabel)} <span style="color:var(--ink-soft);">(${genreLabel(f.genre)}, ${f.style==='artisanal'?'Artisanal':'Moderne'})</span></div>
@@ -1928,7 +2040,7 @@ function renderPatronBody(c, f, cfg){
       <div style="font-size:.9rem; margin-bottom:6px;">
         Tissu nécessaire (estimation) : <b>${plan.metres} m</b> en laize ${plan.laizeCm} cm
         <span class="ar" style="font-size:.78rem; color:var(--ink-soft);">(تقدير تقريبي، + هامش للقصاصات والمحاذاة)</span>
-        — ${plan.nbPieces} pièce(s) à poser, hauteur de tissu ≈ ${plan.totalHeightCm} cm.
+        — ${plan.nbPieces} pièce(s) à poser${plan.quantite>1?` (pour <b>${plan.quantite}</b> pièce(s) du vêtement)`:''}, hauteur de tissu ≈ ${plan.totalHeightCm} cm.
       </div>
       <div style="overflow-x:auto;">${plan.svg}</div>
       <div class="btn-row no-print" style="margin-top:8px;">
@@ -1959,7 +2071,8 @@ function regenererPatron(){
     valOurlet: document.getElementById('poOurlet') ? parseFloat(document.getElementById('poOurlet').value)||4 : undefined,
     capuche: document.getElementById('poCapuche') ? document.getElementById('poCapuche').value==='oui' : undefined,
     pince: document.getElementById('poPince') ? document.getElementById('poPince').value==='oui' : undefined,
-    laize: document.getElementById('poLaize') ? parseInt(document.getElementById('poLaize').value,10)||140 : undefined
+    laize: document.getElementById('poLaize') ? parseInt(document.getElementById('poLaize').value,10)||140 : undefined,
+    quantite: document.getElementById('poQuantite') ? parseInt(document.getElementById('poQuantite').value,10)||1 : undefined
   };
   renderPatronBody(c, f, cfg);
 }
