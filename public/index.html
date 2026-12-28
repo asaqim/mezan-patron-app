@@ -1543,6 +1543,84 @@ function patronBuildGeometry(piece, valCouture, valOurlet){
   return {stitch:piece.points, cut:seamLine};
 }
 
+/* ---------- instructions de montage (ordre d'assemblage, bilingue) ---------- */
+function montageHaut(mode, opts, hasDarts){
+  const steps=[];
+  steps.push({fr:'Surfiler ou surjeter les bords des pièces pour éviter l\'effilochage.', ar:'تنظيف حواف القطع (أوفرلوك) لتفادي التنسل.'});
+  if(hasDarts) steps.push({fr:'Coudre la pince poitrine sur le devant, puis la repasser vers le bas.', ar:'خياطة بنس الصدر على القطعة الأمامية، ثم كيّه نحو الأسفل.'});
+  if(opts.poches) steps.push({fr:'Poser les poches plaquées sur le devant, avant de fermer les coutures de côté.', ar:'تركيب الجيوب الظاهرة على القطعة الأمامية قبل خياطة الجوانب.'});
+  steps.push({fr:'Épingler et coudre les coutures d\'épaule (devant/dos, endroit contre endroit).', ar:'تثبيت ثم خياطة خياطة الكتف (الأمام والخلف، الوجه على الوجه).'});
+  if(opts.manche==='montee'){
+    steps.push({fr:'Monter chaque manche sur son emmanchure : épingler au niveau de l\'épaule, répartir l\'embu régulièrement sur la tête de manche.', ar:'تركيب كل كم على فتحة الكم: التثبيت عند الكتف وتوزيع الكشكشة بانتظام على رأس الكم.'});
+    steps.push({fr:'Fermer en une seule couture continue : côté du corps puis dessous de manche.', ar:'خياطة متواصلة: جانب الجسم ثم أسفل الكم.'});
+  } else {
+    steps.push({fr:'Fermer les coutures de côté du corps (la manche kimono est déjà coupée avec le corps, rien à monter).', ar:'خياطة جوانب الجسم (كم الكيمونو مقصوص مع الجسم، لا حاجة لتركيبه).'});
+  }
+  steps.push({fr:'Poser la bande de col / parementure autour de l\'encolure' + (opts.ouverture?' et le long de l\'ouverture devant':'') + '.', ar:'تركيب شريط الرقبة / التبطين حول الرقبة' + (opts.ouverture?' وعلى طول فتحة الصدر':'') + '.'});
+  if(opts.capuche) steps.push({fr:'Assembler les deux moitiés de la capuche par la couture centrale, puis la fixer à l\'encolure.', ar:'خياطة نصفي القبة من الوسط، ثم تثبيتها على الرقبة.'});
+  if(opts.manche==='montee') steps.push({fr:'Ourler les poignets de manche.', ar:'خياطة حاشية أسفل الأكمام.'});
+  steps.push({fr:'Ourler le bas du vêtement.', ar:'خياطة حاشية الأسفل.'});
+  steps.push({fr:'Repasser l\'ensemble et vérifier à l\'essayage avant les finitions (boutons, passementerie, sfifa...).', ar:'كي القطعة بالكامل والتأكد من المقاس قبل اللمسات الأخيرة (أزرار، الصفيفة...).'});
+  return steps;
+}
+function montagePantalon(){
+  return [
+    {fr:'Surfiler les bords des pièces.', ar:'تنظيف حواف القطع (أوفرلوك).'},
+    {fr:'Coudre les coutures de côté de chaque jambe (devant + dos).', ar:'خياطة الجانب الخارجي لكل رجل (الأمام والخلف).'},
+    {fr:'Coudre les coutures intérieures de jambe (entrejambe) de chaque jambe, séparément.', ar:'خياطة الجانب الداخلي لكل رجل على حدة.'},
+    {fr:'Assembler les deux jambes à la couture centrale (devant et dos), bien faire coïncider les entrejambes.', ar:'جمع الرجلين عند الخياطة الوسطى (الأمام والخلف)، مع محاذاة نقطة التقاء الرجلين.'},
+    {fr:'Poser la ceinture ou la coulisse élastique à la taille.', ar:'تركيب الحزام أو السير المطاطي عند الخصر.'},
+    {fr:'Ourler le bas de chaque jambe.', ar:'خياطة حاشية أسفل كل رجل.'},
+    {fr:'Repasser et vérifier à l\'essayage.', ar:'كي القطعة والتأكد من المقاس.'}
+  ];
+}
+function montageJupe(opts, hasDarts){
+  const steps=[{fr:'Surfiler les bords des pièces.', ar:'تنظيف حواف القطع (أوفرلوك).'}];
+  if(hasDarts) steps.push({fr:'Coudre la/les pince(s) taille sur le devant et le dos, repasser vers le centre.', ar:'خياطة بنس (بنسات) الخصر على الأمام والخلف، ثم كيّها نحو الوسط.'});
+  steps.push({fr:'Coudre les coutures de côté (laisser une ouverture pour la fermeture éclair si besoin).', ar:'خياطة الجوانب (ترك فتحة للسوسطة إذا لزم الأمر).'});
+  steps.push({fr:'Poser la fermeture éclair (ou l\'élastique) et la ceinture à la taille.', ar:'تركيب السوسطة (أو المطاط) والحزام عند الخصر.'});
+  steps.push({fr:'Ourler le bas de la jupe.', ar:'خياطة حاشية أسفل التنورة.'});
+  steps.push({fr:'Repasser et vérifier à l\'essayage.', ar:'كي القطعة والتأكد من المقاس.'});
+  return steps;
+}
+
+/* ---------- plan de coupe (optimisation sur laize) + estimation de métrage ---------- */
+function planDeCoupeEtMetrage(groups, laizeCm){
+  const items=[];
+  groups.forEach(g=>{
+    g.pieces.forEach(piece=>{
+      const geo = patronBuildGeometry(piece, g.valCouture, g.valOurlet);
+      const bb = ptBbox(geo.cut);
+      const m = piece.name.match(/×\s*(\d+)/);
+      const n = m ? parseInt(m[1],10) : 1;
+      for(let i=0;i<n;i++) items.push({name:piece.name, geo, bb, w:bb.w, h:bb.h});
+    });
+  });
+  items.sort((a,b)=> b.h-a.h);
+  const margin=2;
+  let curX=0, curY=0, maxRowH=0;
+  const placed=[];
+  items.forEach(it=>{
+    if(curX>0 && curX+it.w>laizeCm){ curX=0; curY+=maxRowH+margin; maxRowH=0; }
+    placed.push(Object.assign({}, it, {x:curX, y:curY}));
+    curX+=it.w+margin; maxRowH=Math.max(maxRowH,it.h);
+  });
+  const totalHeightCm = curY+maxRowH;
+  const metresAvecMarge = +((totalHeightCm/100)*1.12).toFixed(2);
+
+  const scale=4;
+  const W=Math.max(1,laizeCm*scale), H=Math.max(1,totalHeightCm*scale);
+  let body = `<rect x="0" y="0" width="${W}" height="${H}" fill="#fdfaf4" stroke="#2b2420" stroke-width="2"/>`;
+  placed.forEach(p=>{
+    const toX=x=>(x-p.bb.minX+p.x)*scale, toY=y=>(y-p.bb.minY+p.y)*scale;
+    const pathCut = p.geo.cut.map(pt=>toX(pt[0])+','+toY(pt[1])).join(' ');
+    body += `<polygon points="${pathCut}" fill="#e9f3ea" stroke="#2f7d4f" stroke-width="1"/>
+      <text x="${p.x*scale+4}" y="${p.y*scale+11}" font-size="8.5" font-family="sans-serif" fill="#2b2420">${esc(p.name.replace(/\(.*?\)/,'').trim())}</text>`;
+  });
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="auto" style="max-width:${Math.min(W,620)}px; background:#fdfaf4;">${body}</svg>`;
+  return {metres:metresAvecMarge, laizeCm, svg, totalHeightCm:+totalHeightCm.toFixed(1), nbPieces:items.length};
+}
+
 /* =====================================================================
    RATTACHEMENT AUX FICHES MEZAN — mapping des champs de mesures
    ===================================================================== */
@@ -1651,17 +1729,22 @@ function buildPatronGroups(client, fiche){
       encolure, formeManche, largeurCol, genreSexe: fiche.genre,
       hoodDepth: inp.HOOD
     });
-    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet});
+    const hasDarts = pieces.some(p=>p.darts && p.darts.length);
+    const montage = montageHaut(subCfg.mode, {manche:subCfg.manche, capuche, ouverture, poches}, hasDarts);
+    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet, montage});
   }
   function pantalonGroup(label, labelAr, subCfg){
     const {inp, warnings, warningVals} = resolveInputs(subCfg.fields, fiche.measurements, enfant);
     const pieces = genererPantalon(inp, {ampleur});
-    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet});
+    const montage = montagePantalon();
+    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet, montage});
   }
   function jupeGroup(label, labelAr, subCfg){
     const {inp, warnings, warningVals} = resolveInputs(subCfg.fields, fiche.measurements, enfant);
     const pieces = genererJupe(inp, {ampleur, pince});
-    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet});
+    const hasDarts = pieces.some(p=>p.darts && p.darts.length);
+    const montage = montageJupe({ample: ampleur==='ample'}, hasDarts);
+    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet, montage});
   }
 
   if(cfg.engine==='haut'){
@@ -1723,6 +1806,14 @@ function renderPatronPieces(groups){
       </div>`;
     });
     html += '</div>';
+    if(g.montage && g.montage.length){
+      html += `<div class="patron-montage">
+        <div style="font-weight:600; color:var(--green-dark); margin:6px 0 3px;">🧵 Ordre de montage <span class="ar" style="font-size:.78rem;font-weight:400;">ترتيب الخياطة</span></div>
+        <ol style="margin:0 0 4px 1.1em; padding:0; font-size:.86rem; line-height:1.5;">
+          ${g.montage.map(s=>`<li>${esc(s.fr)} <span class="ar" style="display:block;font-size:.8rem;color:var(--ink-soft);">${esc(s.ar)}</span></li>`).join('')}
+        </ol>
+      </div>`;
+    }
   });
   return html;
 }
@@ -1744,6 +1835,9 @@ function patronOptionsPanel(cfg, fiche){
       <select id="poCapuche"><option value="oui" ${(o.capuche!==false)?'selected':''}>Oui</option><option value="non" ${(o.capuche===false)?'selected':''}>Non</option></select></div>`:''}
     ${(cfg.engine==='jupe' || (cfg.engine==='haut' && fiche.genre==='femme'))? `<div class="field"><label><span class="fr">Pince ${cfg.engine==='jupe'?'taille':'poitrine'}</span><span class="ar">${cfg.engine==='jupe'?'بنس الخصر':'بنس الصدر'}</span></label>
       <select id="poPince"><option value="oui" ${(o.pince!==false)?'selected':''}>Oui</option><option value="non" ${(o.pince===false)?'selected':''}>Non</option></select></div>`:''}
+    <div class="field"><label><span class="fr">Laize du tissu (cm)</span><span class="ar">عرض القماش</span></label>
+      <select id="poLaize">${[110,140,150,160].map(w=>`<option value="${w}" ${(o.laize||140)==w?'selected':''}>${w} cm</option>`).join('')}</select>
+    </div>
   </div>
   <button class="btn btn-secondary no-print" onclick="regenererPatron()">🔄 Régénérer avec ces options <span class="ar" style="font-size:.78rem;">إعادة الحساب</span></button>`;
 }
@@ -1820,6 +1914,8 @@ function validerMesuresEstimees(){
 
 function renderPatronBody(c, f, cfg){
   const groups = buildPatronGroups(c, f);
+  const laize = (window.patronOverrides && window.patronOverrides.laize) || 140;
+  const plan = planDeCoupeEtMetrage(groups, laize);
   const body = document.getElementById('patronModalBody');
   body.innerHTML = `
     <div style="margin-bottom:4px;"><b>${esc(c.nom)}</b> — ${esc(f.garmentLabel)} <span style="color:var(--ink-soft);">(${genreLabel(f.genre)}, ${f.style==='artisanal'?'Artisanal':'Moderne'})</span></div>
@@ -1827,6 +1923,19 @@ function renderPatronBody(c, f, cfg){
     ${patronOptionsPanel(cfg, f)}
     ${renderMesuresCorrection(groups)}
     <div id="patronPiecesWrap">${renderPatronPieces(groups)}</div>
+    <div class="patron-plan" style="margin-top:16px; border-top:1px dashed var(--line); padding-top:10px;">
+      <div style="font-weight:600; color:var(--green-dark); margin-bottom:3px;">✂️ Plan de coupe &amp; estimation de tissu <span class="ar" style="font-size:.78rem;font-weight:400;">مخطط القص وتقدير القماش</span></div>
+      <div style="font-size:.9rem; margin-bottom:6px;">
+        Tissu nécessaire (estimation) : <b>${plan.metres} m</b> en laize ${plan.laizeCm} cm
+        <span class="ar" style="font-size:.78rem; color:var(--ink-soft);">(تقدير تقريبي، + هامش للقصاصات والمحاذاة)</span>
+        — ${plan.nbPieces} pièce(s) à poser, hauteur de tissu ≈ ${plan.totalHeightCm} cm.
+      </div>
+      <div style="overflow-x:auto;">${plan.svg}</div>
+      <div class="btn-row no-print" style="margin-top:8px;">
+        <button class="btn btn-secondary" onclick="patronExportPlanCoupe()">⬇ Plan de coupe (SVG)</button>
+      </div>
+      <div class="note" style="font-size:.74rem;color:var(--ink-soft);margin-top:6px;">⚠️ Rangement indicatif (sans tenir compte d'un éventuel sens du tissu à motifs/rayures) — prévoyez une marge supplémentaire pour le raccord des motifs.</div>
+    </div>
     <div class="btn-row no-print" style="margin-top:14px; flex-wrap:wrap;">
       <button class="btn btn-secondary" onclick="patronExportSVG()">⬇ SVG</button>
       <button class="btn btn-secondary" onclick="patronExportPDF()">🖨 PDF (échelle 1:1)</button>
@@ -1835,6 +1944,7 @@ function renderPatronBody(c, f, cfg){
     <div class="note" style="font-size:.74rem;color:var(--ink-soft);margin-top:8px;">⚠️ Formules de patronage artisanal approximatives — une toile d'essai et un ajustement à l'essayage restent nécessaires avant la coupe définitive du tissu.</div>
   `;
   window._patronGroupsCache = groups;
+  window._patronPlanCache = plan;
 }
 
 function regenererPatron(){
@@ -1848,7 +1958,8 @@ function regenererPatron(){
     valCouture: document.getElementById('poCouture') ? parseFloat(document.getElementById('poCouture').value)||1.5 : undefined,
     valOurlet: document.getElementById('poOurlet') ? parseFloat(document.getElementById('poOurlet').value)||4 : undefined,
     capuche: document.getElementById('poCapuche') ? document.getElementById('poCapuche').value==='oui' : undefined,
-    pince: document.getElementById('poPince') ? document.getElementById('poPince').value==='oui' : undefined
+    pince: document.getElementById('poPince') ? document.getElementById('poPince').value==='oui' : undefined,
+    laize: document.getElementById('poLaize') ? parseInt(document.getElementById('poLaize').value,10)||140 : undefined
   };
   renderPatronBody(c, f, cfg);
 }
@@ -1994,6 +2105,12 @@ async function patronExportDXF(){
   await saveFile('patron_'+patronFileSlug()+'.dxf', new Blob([dxf], {type:'application/dxf'}));
 }
 
+async function patronExportPlanCoupe(){
+  const plan = window._patronPlanCache;
+  if(!plan){ toast('Plan de coupe indisponible.'); return; }
+  const svgDoc = plan.svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  await saveFile('plan_de_coupe_'+patronFileSlug()+'.svg', new Blob([svgDoc], {type:'image/svg+xml'}));
+}
 
 tryAutoLogin();
 </script>
