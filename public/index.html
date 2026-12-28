@@ -1330,6 +1330,17 @@ function ptArcPoints(from,to,bulge,steps){
   }
   return pts;
 }
+function xAtY(poly, y){
+  // interpole l'abscisse x d'une ligne brisée (poly) à une ordonnée y donnée — sert à poser la base d'une pince sur la couture latérale
+  for(let i=0;i<poly.length-1;i++){
+    const a=poly[i], b=poly[i+1], y0=a[1], y1=b[1];
+    if((y>=y0&&y<=y1)||(y>=y1&&y<=y0)){
+      const t=(y1===y0)?0:(y-y0)/(y1-y0);
+      return a[0]+(b[0]-a[0])*t;
+    }
+  }
+  return y<poly[0][1] ? poly[0][0] : poly[poly.length-1][0];
+}
 function ptBbox(pts){
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   pts.forEach(p=>{minX=Math.min(minX,p[0]);minY=Math.min(minY,p[1]);maxX=Math.max(maxX,p[0]);maxY=Math.max(maxY,p[1]);});
@@ -1408,7 +1419,22 @@ function genererPiecesHaut(mode, inp, opts){
     let pts=[Nf, ...neckArc, B_, ...haut, ...cote, G_];
     const clean=[pts[0]];
     for(let i=1;i<pts.length;i++){ if(ptDist(pts[i],clean[clean.length-1])>0.05) clean.push(pts[i]); }
-    return {name:nom, points:clean, foldEdges:[clean.length-1], grain:'vertical'};
+
+    // pince poitrine (devant uniquement, silhouette femme ajustée) : marquage interne, ne modifie pas le contour de coupe
+    let darts=[];
+    if(estDevant && opts.genreSexe==='femme' && opts.pince!==false && (mode==='caftan'||mode==='moderne')){
+      const dartIntake = Math.min(4, Math.max(0,(P-T)/4)*0.35);
+      if(dartIntake>0.6){
+        const bustY = inp.HP || (enfant ? LT*0.30 : LT*0.33);
+        const apexX = inp.EcP ? inp.EcP/2 : (enfant?6:9.5);
+        const half = dartIntake/2;
+        const sideSeam=[E_, ...cote.slice(1)];
+        const y1=bustY-half, y2=bustY+half;
+        const x1=xAtY(sideSeam,y1), x2=xAtY(sideSeam,y2);
+        darts.push({label:'Pince poitrine', widthCm:+dartIntake.toFixed(1), lines:[[[x1,y1],[apexX,bustY]],[[x2,y2],[apexX,bustY]]]});
+      }
+    }
+    return {name:nom, points:clean, foldEdges:[clean.length-1], grain:'vertical', darts};
   }
 
   pieces.push(corpsPiece('DEVANT (×1 — plié)', true));
@@ -1477,15 +1503,27 @@ function genererPantalon(inp, opts){
 function genererJupe(inp, opts){
   const enfant=!!inp.enfant;
   const ample = opts.ampleur==='ample';
+  const avecPince = opts.pince!==false && !ample;
   const ease = ample?8:4;
   const T=inp.T, B=inp.B||(T+(enfant?9:14));
   const LJ=inp.LJ;
-  const demiTaille=(T+ease)/4, demiBassin=(B+ease*1.2)/4;
+  const demiTailleBase=(T+ease)/4, demiBassin=(B+ease*1.2)/4;
   const hemHalf = ample ? demiBassin+B*0.12 : demiBassin;
   const hipDepth = enfant?14:19;
+  // une jupe ajustée répartit l'écart taille/bassin moitié-moitié entre la couture latérale et une pince taille
+  const suppression = Math.max(0, demiBassin-demiTailleBase);
+  const dartIntake = (avecPince && suppression>0.6) ? suppression*0.5 : 0;
+  const demiTaille = demiTailleBase + dartIntake;
+  const dartDepth = enfant?7:9;
   function piece(nom){
     const pts=[[0,0],[demiTaille,0],[demiBassin,hipDepth],[hemHalf,LJ],[0,LJ]];
-    return {name:nom, points:pts, foldEdges:[pts.length-1], grain:'vertical'};
+    let darts=[];
+    if(dartIntake>0.3){
+      const dartCenterX = demiTaille*0.45, half = dartIntake/2;
+      const x1=Math.max(0.6,dartCenterX-half), x2=dartCenterX+half;
+      darts.push({label:'Pince taille', widthCm:+dartIntake.toFixed(1), lines:[[[x1,0],[dartCenterX,dartDepth]],[[x2,0],[dartCenterX,dartDepth]]]});
+    }
+    return {name:nom, points:pts, foldEdges:[pts.length-1], grain:'vertical', darts};
   }
   return [piece('DEVANT JUPE (×1 — pliée)'), piece('DOS JUPE (×1 — pliée)')];
 }
@@ -1530,7 +1568,7 @@ const GARMENT_PATTERN_MAP = {
     fields:{P:'poitrine',T:'taille',LT:'longueur_veste',EP:'epaules'}},
 
   caftan:{engine:'haut',mode:'caftan',manche:'kimono',capuche:false,ouverture:true,poches:false,
-    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',EP:'epaules'}},
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',EP:'epaules',HP:'hauteur_poitrine',EcP:'ecart_poitrine'}},
   takchita:{engine:'takchita',groups:[
     {label:'Tfina (intérieur)', labelAr:'التفينة (الداخلية)', fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_tfina',LM:'manche',BR:'bras',EP:'epaules'}},
     {label:'Caftan (extérieur)', labelAr:'القفطان (الخارجي)', fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_caftan',LM:'manche',BR:'bras',EP:'epaules'}}
@@ -1573,6 +1611,8 @@ function resolveInputs(fieldsMap, m, enfant, mancheDefaut){
   inp.PG = get('PG'); if(inp.PG==null){ inp.PG=+(inp.BR*0.56).toFixed(1); if(want('PG')) warnings.push('poignet'); }
   inp.C = get('C'); if(inp.C==null){ inp.C=+(inp.P*0.37).toFixed(1); if(want('C')) warnings.push('cou'); }
   inp.EP = get('EP') || 0;
+  inp.HP = get('HP');
+  inp.EcP = get('EcP');
   inp.CUISSE = get('CUISSE'); if(inp.CUISSE==null && want('CUISSE')){ inp.CUISSE=+(inp.B*0.56).toFixed(1); warnings.push('cuisse'); }
   inp.GENOU = get('GENOU'); if(inp.GENOU==null && want('GENOU')){ inp.GENOU=+((inp.CUISSE||inp.B*0.56)*0.68).toFixed(1); warnings.push('genou'); }
   inp.MOLLET = get('MOLLET');
@@ -1601,12 +1641,13 @@ function buildPatronGroups(client, fiche){
   const capuche = opts0.capuche!=null ? opts0.capuche : !!cfg.capuche;
   const ouverture = opts0.ouverture!=null ? opts0.ouverture : !!cfg.ouverture;
   const poches = opts0.poches!=null ? opts0.poches : !!cfg.poches;
+  const pince = opts0.pince;
 
   const groups=[];
   function hautGroup(label, labelAr, subCfg){
     const {inp, warnings, warningVals} = resolveInputs(subCfg.fields, fiche.measurements, enfant, subCfg.manche_defaut);
     const pieces = genererPiecesHaut(subCfg.mode, inp, {
-      ampleur, manche: subCfg.manche, capuche, ouverture, poches,
+      ampleur, manche: subCfg.manche, capuche, ouverture, poches, pince,
       encolure, formeManche, largeurCol, genreSexe: fiche.genre,
       hoodDepth: inp.HOOD
     });
@@ -1619,7 +1660,7 @@ function buildPatronGroups(client, fiche){
   }
   function jupeGroup(label, labelAr, subCfg){
     const {inp, warnings, warningVals} = resolveInputs(subCfg.fields, fiche.measurements, enfant);
-    const pieces = genererJupe(inp, {ampleur});
+    const pieces = genererJupe(inp, {ampleur, pince});
     groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet});
   }
 
@@ -1665,14 +1706,20 @@ function renderPatronPieces(groups){
         const p1=piece.points[i], p2=piece.points[(i+1)%piece.points.length];
         foldSVG += `<line x1="${toX(p1[0])}" y1="${toY(p1[1])}" x2="${toX(p2[0])}" y2="${toY(p2[1])}" stroke="#1d6fa5" stroke-width="2" stroke-dasharray="6,4"/>`;
       });
+      let dartsSVG='';
+      (piece.darts||[]).forEach(d=> d.lines.forEach(seg=>{
+        dartsSVG += `<line x1="${toX(seg[0][0])}" y1="${toY(seg[0][1])}" x2="${toX(seg[1][0])}" y2="${toY(seg[1][1])}" stroke="#7a3b9e" stroke-width="1.3" stroke-dasharray="2,2"/>`;
+      }));
+      const dartsNote = (piece.darts&&piece.darts.length) ? ` · ${piece.darts.map(d=>d.label+' '+d.widthCm+'cm').join(', ')}` : '';
       html += `<div class="patron-piece">
         <div class="pname">${esc(piece.name)}</div>
         <svg width="${W}" height="${H}">
           <polygon points="${toPath(geo.cut)}" fill="none" stroke="#c0392b" stroke-width="1" stroke-dasharray="4,3"/>
           <polygon points="${toPath(geo.stitch)}" fill="#fff8ef" stroke="#2b2420" stroke-width="1.5"/>
           ${foldSVG}
+          ${dartsSVG}
         </svg>
-        <div class="pdims">${bb.w.toFixed(1)} × ${bb.h.toFixed(1)} cm (hors couture)</div>
+        <div class="pdims">${bb.w.toFixed(1)} × ${bb.h.toFixed(1)} cm (hors couture)${dartsNote}</div>
       </div>`;
     });
     html += '</div>';
@@ -1695,6 +1742,8 @@ function patronOptionsPanel(cfg, fiche){
     </div>
     ${cfg.engine==='haut'&&cfg.capuche!==undefined? `<div class="field"><label><span class="fr">Capuche</span><span class="ar">القبة</span></label>
       <select id="poCapuche"><option value="oui" ${(o.capuche!==false)?'selected':''}>Oui</option><option value="non" ${(o.capuche===false)?'selected':''}>Non</option></select></div>`:''}
+    ${(cfg.engine==='jupe' || (cfg.engine==='haut' && fiche.genre==='femme'))? `<div class="field"><label><span class="fr">Pince ${cfg.engine==='jupe'?'taille':'poitrine'}</span><span class="ar">${cfg.engine==='jupe'?'بنس الخصر':'بنس الصدر'}</span></label>
+      <select id="poPince"><option value="oui" ${(o.pince!==false)?'selected':''}>Oui</option><option value="non" ${(o.pince===false)?'selected':''}>Non</option></select></div>`:''}
   </div>
   <button class="btn btn-secondary no-print" onclick="regenererPatron()">🔄 Régénérer avec ces options <span class="ar" style="font-size:.78rem;">إعادة الحساب</span></button>`;
 }
@@ -1774,7 +1823,7 @@ function renderPatronBody(c, f, cfg){
   const body = document.getElementById('patronModalBody');
   body.innerHTML = `
     <div style="margin-bottom:4px;"><b>${esc(c.nom)}</b> — ${esc(f.garmentLabel)} <span style="color:var(--ink-soft);">(${genreLabel(f.genre)}, ${f.style==='artisanal'?'Artisanal':'Moderne'})</span></div>
-    <div class="patron-legend">— ligne de couture / coupe &nbsp;·&nbsp; <span style="color:#1d6fa5;">┄┄</span> pliure du tissu &nbsp;·&nbsp; <span style="color:#c0392b;">┈┈</span> valeur de couture</div>
+    <div class="patron-legend">— ligne de couture / coupe &nbsp;·&nbsp; <span style="color:#1d6fa5;">┄┄</span> pliure du tissu &nbsp;·&nbsp; <span style="color:#c0392b;">┈┈</span> valeur de couture &nbsp;·&nbsp; <span style="color:#7a3b9e;">┈┈</span> pince (à coudre, non coupée)</div>
     ${patronOptionsPanel(cfg, f)}
     ${renderMesuresCorrection(groups)}
     <div id="patronPiecesWrap">${renderPatronPieces(groups)}</div>
@@ -1798,7 +1847,8 @@ function regenererPatron(){
     ampleur: document.getElementById('poAmpleur') ? document.getElementById('poAmpleur').value : undefined,
     valCouture: document.getElementById('poCouture') ? parseFloat(document.getElementById('poCouture').value)||1.5 : undefined,
     valOurlet: document.getElementById('poOurlet') ? parseFloat(document.getElementById('poOurlet').value)||4 : undefined,
-    capuche: document.getElementById('poCapuche') ? document.getElementById('poCapuche').value==='oui' : undefined
+    capuche: document.getElementById('poCapuche') ? document.getElementById('poCapuche').value==='oui' : undefined,
+    pince: document.getElementById('poPince') ? document.getElementById('poPince').value==='oui' : undefined
   };
   renderPatronBody(c, f, cfg);
 }
@@ -1833,8 +1883,13 @@ function patronAssembleSVG(){
   items.forEach(it=>{
     const tx=it.offsetX, ty=it.offsetY;
     const toPath=pts=>pts.map(p=>(p[0]*scale+tx)+','+(p[1]*scale+ty)).join(' ');
+    let dartsBody='';
+    (it.piece.darts||[]).forEach(d=> d.lines.forEach(seg=>{
+      dartsBody += `<line x1="${seg[0][0]*scale+tx}" y1="${seg[0][1]*scale+ty}" x2="${seg[1][0]*scale+tx}" y2="${seg[1][1]*scale+ty}" stroke="#7a3b9e" stroke-width="1" stroke-dasharray="3,2"/>`;
+    }));
     body += `<g><polygon points="${toPath(it.geo.cut)}" fill="none" stroke="#c0392b" stroke-width="1" stroke-dasharray="4,3"/>
       <polygon points="${toPath(it.geo.stitch)}" fill="none" stroke="#111" stroke-width="1.6"/>
+      ${dartsBody}
       <text x="${it.bb.minX*scale+tx}" y="${it.bb.minY*scale+ty-6}" font-size="13" font-family="sans-serif">${esc(it.piece.name)}</text></g>`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}"><rect width="100%" height="100%" fill="#fff"/>${body}</svg>`;
@@ -1890,6 +1945,15 @@ async function patronExportPDF(){
           pdf.line(a[0],a[1],b[0],b[1]); }
       }
       drawPoly(it.geo.cut,true); drawPoly(it.geo.stitch,false);
+      if(it.piece.darts && it.piece.darts.length){
+        pdf.setLineDashPattern([1,1.2],0);
+        pdf.setDrawColor(122,59,158);
+        it.piece.darts.forEach(d=> d.lines.forEach(seg=>{
+          const a=toMM(seg[0]), b=toMM(seg[1]);
+          if((a[0]<-5&&b[0]<-5)||(a[0]>pageW+5&&b[0]>pageW+5)||(a[1]<-5&&b[1]<-5)||(a[1]>pageH+5&&b[1]>pageH+5)) return;
+          pdf.line(a[0],a[1],b[0],b[1]);
+        }));
+      }
     });
     pdf.setLineDashPattern([],0);
   }
@@ -1920,6 +1984,10 @@ async function patronExportDXF(){
       const a=geo.stitch[i], b=geo.stitch[(i+1)%geo.stitch.length];
       dxf += `0\nLINE\n8\n${layer}\n10\n${(a[0]+ox)*10}\n20\n${-(a[1])*10}\n11\n${(b[0]+ox)*10}\n21\n${-(b[1])*10}\n`;
     }
+    (piece.darts||[]).forEach(d=> d.lines.forEach(seg=>{
+      const a=seg[0], b=seg[1];
+      dxf += `0\nLINE\n8\nPINCES\n10\n${(a[0]+ox)*10}\n20\n${-(a[1])*10}\n11\n${(b[0]+ox)*10}\n21\n${-(b[1])*10}\n`;
+    }));
     x += bb.w+5;
   }));
   dxf += '0\nENDSEC\n0\nEOF\n';
