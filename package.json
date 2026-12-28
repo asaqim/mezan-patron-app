@@ -1,0 +1,17 @@
+{
+  "name": "mezan-patron-generator",
+  "version": "1.0.0",
+  "description": "Generateur de patron de coupe (djellaba, caftan, takchita, moderne) a partir des mesures client - module pour Mezan",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
