@@ -523,7 +523,8 @@ const FIELD_DEFS = {
   cuisse:{fr:'Tour de cuisse', ar:'محيط الفخذ'},
   genou:{fr:'Tour de genou', ar:'محيط الركبة'},
   mollet:{fr:'Tour de mollet', ar:'محيط الساق'},
-  cheville:{fr:'Tour de cheville', ar:'محيط الكاحل'}
+  cheville:{fr:'Tour de cheville', ar:'محيط الكاحل'},
+  longueur_vetement:{fr:'Longueur du vêtement', ar:'طول القطعة'}
 };
 
 const POINTS = {
@@ -536,7 +537,8 @@ const POINTS = {
   longueur_chemise:{top:50,left:66}, longueur_jupe:{top:66,left:66},
   longueur_robe:{top:90,left:66}, longueur_caftan:{top:90,left:66},
   longueur_tfina:{top:84,left:34}, longueur_pantalon:{top:88,left:66},
-  cuisse:{top:56,left:42}, genou:{top:73,left:42}, mollet:{top:83,left:42}, cheville:{top:93,left:42}
+  cuisse:{top:56,left:42}, genou:{top:73,left:42}, mollet:{top:83,left:42}, cheville:{top:93,left:42},
+  longueur_vetement:{top:48,left:66}
 };
 
 const GARMENTS = {
@@ -546,13 +548,21 @@ const GARMENTS = {
       {id:'gandoura_h', label:'Gandoura', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras']}]},
       {id:'jabador', label:'Jabador', groups:[{title:'Veste', fields:['longueur_veste','poitrine','taille','epaules','manche','bras','cou']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon','cuisse','genou','mollet']}]},
       {id:'burnous', label:'Burnous / Selham', groups:[{title:null, fields:['longueur_totale','poitrine','epaules','cou']}]},
-      {id:'gilet_trad', label:'Gilet traditionnel', groups:[{title:null, fields:['poitrine','taille','epaules','longueur_veste','cou']}]}
+      {id:'gilet_trad', label:'Gilet traditionnel', groups:[{title:null, fields:['poitrine','taille','epaules','longueur_veste','cou']}]},
+      {id:'qamis_h', label:'Qamis', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','cou']}]},
+      {id:'caftan_h', label:'Caftan homme', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','poignet','cou']}]}
     ],
     moderne:[
       {id:'chemise_h', label:'Chemise', groups:[{title:null, fields:['cou','poitrine','taille','epaules','manche','longueur_chemise']}]},
       {id:'pantalon_h', label:'Pantalon', groups:[{title:null, fields:['taille','bassin','longueur_pantalon','cuisse','genou','mollet','cheville']}]},
       {id:'costume_h', label:'Costume / Veston', groups:[{title:'Veste', fields:['poitrine','taille','epaules','manche','longueur_veste']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon','cuisse','genou']}]},
-      {id:'gilet_mod', label:'Gilet', groups:[{title:null, fields:['poitrine','taille','epaules','longueur_veste']}]}
+      {id:'gilet_mod', label:'Gilet', groups:[{title:null, fields:['poitrine','taille','epaules','longueur_veste']}]},
+      {id:'veste_h', label:'Veste / Blazer', groups:[{title:null, fields:['poitrine','taille','epaules','manche','bras','longueur_vetement']}]},
+      {id:'manteau_h', label:'Manteau / Pardessus', groups:[{title:null, fields:['poitrine','taille','bassin','epaules','manche','bras','longueur_vetement']}]},
+      {id:'blouson_h', label:'Blouson', groups:[{title:null, fields:['poitrine','taille','epaules','manche','bras','longueur_vetement']}]},
+      {id:'pull_h', label:'Pull / Sweat', groups:[{title:null, fields:['poitrine','taille','epaules','manche','cou','longueur_vetement']}]},
+      {id:'pyjama_h', label:'Pyjama', groups:[{title:'Haut', fields:['poitrine','taille','epaules','manche','cou']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon','cuisse','genou','cheville']}]},
+      {id:'survetement_h', label:'Survêtement', groups:[{title:'Haut', fields:['poitrine','taille','epaules','manche','longueur_vetement']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon','cuisse','genou','cheville']}]}
     ]
   },
   femme:{
@@ -561,23 +571,38 @@ const GARMENTS = {
       {id:'takchita', label:'Takchita', groups:[{title:'Tfina (intérieur)', fields:['longueur_tfina','poitrine','taille','bassin','epaules','manche','bras']},{title:'Caftan (extérieur)', fields:['longueur_caftan','poitrine','taille','bassin','epaules','manche','bras']}]},
       {id:'djellaba_f', label:'Djellaba', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','poignet','cou']}]},
       {id:'gandoura_f', label:'Gandoura', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras']}]},
-      {id:'abaya', label:'Abaya', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','poignet','cou']}]}
+      {id:'abaya', label:'Abaya', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','poignet','cou']}]},
+      {id:'mansouria', label:'Mansouria', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras']}]},
+      {id:'caftan_soiree', label:'Caftan de mariée / soirée', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','poignet','hauteur_poitrine','ecart_poitrine']}]}
     ],
     moderne:[
       {id:'robe', label:'Robe', groups:[{title:null, fields:['longueur_robe','poitrine','taille','bassin','epaules','manche','bras','longueur_dos']}]},
       {id:'chemisier', label:'Chemisier', groups:[{title:null, fields:['cou','poitrine','taille','epaules','manche','bras','longueur_chemise']}]},
       {id:'jupe', label:'Jupe', groups:[{title:null, fields:['taille','bassin','longueur_jupe']}]},
-      {id:'pantalon_f', label:'Pantalon', groups:[{title:null, fields:['taille','bassin','longueur_pantalon','cuisse','genou','cheville']}]}
+      {id:'pantalon_f', label:'Pantalon', groups:[{title:null, fields:['taille','bassin','longueur_pantalon','cuisse','genou','cheville']}]},
+      {id:'tailleur_f', label:'Tailleur', groups:[{title:'Veste', fields:['poitrine','taille','epaules','manche','bras','longueur_vetement','hauteur_poitrine','ecart_poitrine']},{title:'Jupe', fields:['taille','bassin','longueur_jupe']}]},
+      {id:'manteau_f', label:'Manteau / Trench', groups:[{title:null, fields:['poitrine','taille','bassin','epaules','manche','bras','longueur_vetement']}]},
+      {id:'combinaison', label:'Combinaison', groups:[{title:'Haut', fields:['poitrine','taille','epaules','manche','bras']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon','cuisse','genou','cheville']}]},
+      {id:'blouse', label:'Blouse', groups:[{title:null, fields:['cou','poitrine','taille','epaules','manche','bras','longueur_chemise']}]},
+      {id:'robe_soiree', label:'Robe de soirée', groups:[{title:null, fields:['longueur_robe','poitrine','taille','bassin','epaules','manche','bras','longueur_dos','hauteur_poitrine','ecart_poitrine']}]},
+      {id:'abaya_moderne', label:'Abaya moderne', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','poignet','cou']}]}
     ]
   },
   enfant:{
     artisanal:[
       {id:'djellaba_e', label:'Djellaba enfant', groups:[{title:null, fields:['longueur_totale','poitrine','taille','epaules','manche','bras','cou']}]},
-      {id:'qamis_e', label:'Qamis enfant', groups:[{title:null, fields:['longueur_totale','poitrine','taille','epaules','manche','bras']}]}
+      {id:'qamis_e', label:'Qamis enfant', groups:[{title:null, fields:['longueur_totale','poitrine','taille','epaules','manche','bras']}]},
+      {id:'caftan_e', label:'Caftan fillette', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras','poignet']}]},
+      {id:'takchita_e', label:'Takchita enfant', groups:[{title:'Tfina (intérieur)', fields:['longueur_tfina','poitrine','taille','bassin','epaules','manche','bras']},{title:'Caftan (extérieur)', fields:['longueur_caftan','poitrine','taille','bassin','epaules','manche','bras']}]},
+      {id:'gandoura_e', label:'Gandoura enfant', groups:[{title:null, fields:['longueur_totale','poitrine','taille','bassin','epaules','manche','bras']}]}
     ],
     moderne:[
       {id:'costume_e', label:'Costume enfant', groups:[{title:null, fields:['poitrine','taille','epaules','manche','bras','longueur_veste']}]},
-      {id:'robe_e', label:'Robe enfant', groups:[{title:null, fields:['longueur_robe','poitrine','taille','epaules','manche','bras']}]}
+      {id:'robe_e', label:'Robe enfant', groups:[{title:null, fields:['longueur_robe','poitrine','taille','epaules','manche','bras']}]},
+      {id:'pantalon_e', label:'Pantalon enfant', groups:[{title:null, fields:['taille','bassin','longueur_pantalon','cuisse','genou','cheville']}]},
+      {id:'chemise_e', label:'Chemise enfant', groups:[{title:null, fields:['cou','poitrine','taille','epaules','manche','longueur_chemise']}]},
+      {id:'pyjama_e', label:'Pyjama enfant', groups:[{title:'Haut', fields:['poitrine','taille','epaules','manche','cou']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon','cuisse','genou']}]},
+      {id:'bebe_ensemble', label:'Ensemble bébé', groups:[{title:'Haut', fields:['poitrine','taille','epaules','manche']},{title:'Pantalon', fields:['taille','bassin','longueur_pantalon']}]}
     ]
   }
 };
@@ -1752,6 +1777,24 @@ const GARMENT_PATTERN_MAP = {
     pantalon:{fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou'}}},
   gilet_mod:{engine:'haut',mode:'moderne',manche:'sans',capuche:false,ouverture:true,poches:false,
     fields:{P:'poitrine',T:'taille',LT:'longueur_veste',EP:'epaules'}},
+  qamis_h:{engine:'haut',mode:'djellaba',manche:'kimono',capuche:false,ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',C:'cou',EP:'epaules'}},
+  caftan_h:{engine:'haut',mode:'djellaba',manche:'kimono',capuche:false,ouverture:true,poches:true,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',C:'cou',EP:'epaules'}},
+  veste_h:{engine:'haut',mode:'moderne',manche:'montee',ouverture:true,poches:true,
+    fields:{P:'poitrine',T:'taille',LT:'longueur_vetement',LM:'manche',BR:'bras',EP:'epaules'}},
+  manteau_h:{engine:'haut',mode:'moderne',manche:'montee',ouverture:true,poches:true,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_vetement',LM:'manche',BR:'bras',EP:'epaules'}},
+  blouson_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:true,poches:true,
+    fields:{P:'poitrine',T:'taille',LT:'longueur_vetement',LM:'manche',BR:'bras',EP:'epaules'}},
+  pull_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:false,poches:false,
+    fields:{P:'poitrine',T:'taille',LT:'longueur_vetement',LM:'manche',C:'cou',EP:'epaules'}},
+  pyjama_h:{engine:'haut',mode:'moderne',manche:'montee',ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',LM:'manche',C:'cou',EP:'epaules'},
+    pantalon:{fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou',CHEVILLE:'cheville'}}},
+  survetement_h:{engine:'haut',mode:'moderne',manche:'montee',capuche:true,ouverture:true,poches:true,
+    fields:{P:'poitrine',T:'taille',LT:'longueur_vetement',LM:'manche',EP:'epaules'},
+    pantalon:{fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou',CHEVILLE:'cheville'}}},
 
   caftan:{engine:'haut',mode:'caftan',manche:'kimono',capuche:false,ouverture:true,poches:false,
     fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',EP:'epaules',HP:'hauteur_poitrine',EcP:'ecart_poitrine'}},
@@ -1765,6 +1808,10 @@ const GARMENT_PATTERN_MAP = {
     fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',EP:'epaules'}},
   abaya:{engine:'haut',mode:'djellaba',manche:'kimono',capuche:false,ouverture:false,poches:false,
     fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',C:'cou',EP:'epaules'}},
+  mansouria:{engine:'haut',mode:'caftan',manche:'kimono',capuche:false,ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',EP:'epaules'}},
+  caftan_soiree:{engine:'haut',mode:'caftan',manche:'kimono',capuche:false,ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',EP:'epaules',HP:'hauteur_poitrine',EcP:'ecart_poitrine'}},
 
   robe:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:true,poches:false,
     fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_robe',LM:'manche',BR:'bras',EP:'epaules'}},
@@ -1772,15 +1819,46 @@ const GARMENT_PATTERN_MAP = {
     fields:{P:'poitrine',T:'taille',LT:'longueur_chemise',LM:'manche',BR:'bras',C:'cou',EP:'epaules'}},
   jupe:{engine:'jupe',fields:{T:'taille',B:'bassin',LJ:'longueur_jupe'}},
   pantalon_f:{engine:'pantalon',fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou',CHEVILLE:'cheville'}},
+  tailleur_f:{engine:'haut',mode:'moderne',manche:'montee',ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',LT:'longueur_vetement',LM:'manche',BR:'bras',EP:'epaules',HP:'hauteur_poitrine',EcP:'ecart_poitrine'},
+    jupe:{fields:{T:'taille',B:'bassin',LJ:'longueur_jupe'}}},
+  manteau_f:{engine:'haut',mode:'moderne',manche:'montee',ouverture:true,poches:true,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_vetement',LM:'manche',BR:'bras',EP:'epaules'}},
+  combinaison:{engine:'haut',mode:'moderne',manche:'montee',ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',LM:'manche',BR:'bras',EP:'epaules'},
+    pantalon:{fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou',CHEVILLE:'cheville'}}},
+  blouse:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',LT:'longueur_chemise',LM:'manche',BR:'bras',C:'cou',EP:'epaules'}},
+  robe_soiree:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_robe',LM:'manche',BR:'bras',EP:'epaules',HP:'hauteur_poitrine',EcP:'ecart_poitrine'}},
+  abaya_moderne:{engine:'haut',mode:'moderne',manche:'kimono',capuche:false,ouverture:true,poches:false,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',C:'cou',EP:'epaules'}},
 
   djellaba_e:{engine:'haut',mode:'djellaba',manche:'kimono',capuche:true,ouverture:true,poches:true,enfant:true,
     fields:{P:'poitrine',T:'taille',LT:'longueur_totale',LM:'manche',BR:'bras',C:'cou',EP:'epaules'}},
   qamis_e:{engine:'haut',mode:'djellaba',manche:'kimono',capuche:false,ouverture:true,poches:false,enfant:true,
     fields:{P:'poitrine',T:'taille',LT:'longueur_totale',LM:'manche',BR:'bras',EP:'epaules'}},
+  caftan_e:{engine:'haut',mode:'caftan',manche:'kimono',capuche:false,ouverture:true,poches:false,enfant:true,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',PG:'poignet',EP:'epaules'}},
+  takchita_e:{engine:'takchita',groups:[
+    {label:'Tfina (intérieur)', labelAr:'التفينة (الداخلية)', fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_tfina',LM:'manche',BR:'bras',EP:'epaules'}},
+    {label:'Caftan (extérieur)', labelAr:'القفطان (الخارجي)', fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_caftan',LM:'manche',BR:'bras',EP:'epaules'}}
+  ]},
+  gandoura_e:{engine:'haut',mode:'djellaba',manche:'kimono',capuche:false,ouverture:true,poches:false,enfant:true,
+    fields:{P:'poitrine',T:'taille',B:'bassin',LT:'longueur_totale',LM:'manche',BR:'bras',EP:'epaules'}},
   costume_e:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:true,poches:false,enfant:true,
     fields:{P:'poitrine',T:'taille',LT:'longueur_veste',LM:'manche',BR:'bras',EP:'epaules'}},
   robe_e:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:true,poches:false,enfant:true,
-    fields:{P:'poitrine',T:'taille',LT:'longueur_robe',LM:'manche',BR:'bras',EP:'epaules'}}
+    fields:{P:'poitrine',T:'taille',LT:'longueur_robe',LM:'manche',BR:'bras',EP:'epaules'}},
+  pantalon_e:{engine:'pantalon',fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou',CHEVILLE:'cheville'}},
+  chemise_e:{engine:'haut',mode:'moderne',manche:'montee',capuche:false,ouverture:true,poches:false,enfant:true,
+    fields:{P:'poitrine',T:'taille',LT:'longueur_chemise',LM:'manche',C:'cou',EP:'epaules'}},
+  pyjama_e:{engine:'haut',mode:'moderne',manche:'montee',ouverture:true,poches:false,enfant:true,
+    fields:{P:'poitrine',T:'taille',LM:'manche',C:'cou',EP:'epaules'},
+    pantalon:{fields:{T:'taille',B:'bassin',LP:'longueur_pantalon',CUISSE:'cuisse',GENOU:'genou'}}},
+  bebe_ensemble:{engine:'haut',mode:'moderne',manche:'montee',ouverture:true,poches:false,enfant:true,
+    fields:{P:'poitrine',T:'taille',LM:'manche',EP:'epaules'},
+    pantalon:{fields:{T:'taille',B:'bassin',LP:'longueur_pantalon'}}}
 };
 
 function resolveInputs(fieldsMap, m, enfant, mancheDefaut){
@@ -1858,6 +1936,7 @@ function buildPatronGroups(client, fiche){
   if(cfg.engine==='haut'){
     hautGroup(fiche.garmentLabel, '', cfg);
     if(cfg.pantalon) pantalonGroup('Pantalon assorti', 'السروال المرافق', cfg.pantalon);
+    if(cfg.jupe) jupeGroup('Jupe assortie', 'التنورة المرافقة', cfg.jupe);
   } else if(cfg.engine==='pantalon'){
     pantalonGroup(fiche.garmentLabel, '', cfg);
   } else if(cfg.engine==='jupe'){
