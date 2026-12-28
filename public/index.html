@@ -1580,7 +1580,11 @@ function resolveInputs(fieldsMap, m, enfant, mancheDefaut){
   inp.LP = get('LP') || (enfant?75:105);
   inp.LJ = get('LJ') || (enfant?40:60);
   inp.HOOD = fieldsMap.HOOD ? get('HOOD') : null;
-  return {inp, warnings};
+  // valeur estimée courante pour chaque mesure manquante (pour permettre à l'atelier de la corriger)
+  const WARN_INP_KEY = {taille:'T',bassin:'B',manche:'LM',bras:'BR',poignet:'PG',cou:'C',cuisse:'CUISSE',genou:'GENOU',cheville:'CHEVILLE'};
+  const warningVals = {};
+  warnings.forEach(w=>{ warningVals[w] = inp[WARN_INP_KEY[w]]; });
+  return {inp, warnings, warningVals};
 }
 
 function buildPatronGroups(client, fiche){
@@ -1600,23 +1604,23 @@ function buildPatronGroups(client, fiche){
 
   const groups=[];
   function hautGroup(label, labelAr, subCfg){
-    const {inp, warnings} = resolveInputs(subCfg.fields, fiche.measurements, enfant, subCfg.manche_defaut);
+    const {inp, warnings, warningVals} = resolveInputs(subCfg.fields, fiche.measurements, enfant, subCfg.manche_defaut);
     const pieces = genererPiecesHaut(subCfg.mode, inp, {
       ampleur, manche: subCfg.manche, capuche, ouverture, poches,
       encolure, formeManche, largeurCol, genreSexe: fiche.genre,
       hoodDepth: inp.HOOD
     });
-    groups.push({label, labelAr, pieces, warnings, valCouture, valOurlet});
+    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet});
   }
   function pantalonGroup(label, labelAr, subCfg){
-    const {inp, warnings} = resolveInputs(subCfg.fields, fiche.measurements, enfant);
+    const {inp, warnings, warningVals} = resolveInputs(subCfg.fields, fiche.measurements, enfant);
     const pieces = genererPantalon(inp, {ampleur});
-    groups.push({label, labelAr, pieces, warnings, valCouture, valOurlet});
+    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet});
   }
   function jupeGroup(label, labelAr, subCfg){
-    const {inp, warnings} = resolveInputs(subCfg.fields, fiche.measurements, enfant);
+    const {inp, warnings, warningVals} = resolveInputs(subCfg.fields, fiche.measurements, enfant);
     const pieces = genererJupe(inp, {ampleur});
-    groups.push({label, labelAr, pieces, warnings, valCouture, valOurlet});
+    groups.push({label, labelAr, pieces, warnings, warningVals, valCouture, valOurlet});
   }
 
   if(cfg.engine==='haut'){
@@ -1712,6 +1716,59 @@ function openPatron(clientId, ficheId){
   document.getElementById('patronModal').classList.add('show');
 }
 
+function renderMesuresCorrection(groups){
+  // Fusionne les mesures estimées de tous les groupes (ex. Tfina + Caftan pour une Takchita) en un seul formulaire
+  const merged = {};
+  groups.forEach(g=>{
+    (g.warnings||[]).forEach(w=>{
+      if(!(w in merged)) merged[w] = (g.warningVals && g.warningVals[w]!=null) ? g.warningVals[w] : '';
+    });
+  });
+  const keys = Object.keys(merged);
+  if(!keys.length) return '';
+  const fieldsHtml = keys.map(k=>{
+    const def = FIELD_DEFS[k];
+    const labelFr = def ? def.fr : k;
+    const labelAr = def ? def.ar : '';
+    const v = merged[k];
+    return `<div class="field">
+      <label><span class="fr">${esc(labelFr)}</span>${labelAr?`<span class="ar">${esc(labelAr)}</span>`:''}</label>
+      <input type="number" step="0.5" id="pmc_${k}" value="${v!==''?v:''}" placeholder="cm">
+    </div>`;
+  }).join('');
+  return `<div class="patron-opts" style="margin-top:4px;">
+    <div style="grid-column:1/-1; font-weight:600; color:#8a5a00; margin-bottom:2px;">📏 Corriger les mesures estimées <span class="ar" style="font-size:.78rem;font-weight:400;">تصحيح المقاسات التقريبية</span></div>
+    ${fieldsHtml}
+  </div>
+  <button class="btn btn-secondary no-print" onclick="validerMesuresEstimees()">✔ Valider ces mesures <span class="ar" style="font-size:.78rem;">تأكيد المقاسات</span></button>`;
+}
+
+function validerMesuresEstimees(){
+  if(!patronCtx) return;
+  const c = DB.clients.find(x=>x.id===patronCtx.clientId);
+  const f = c && c.fiches.find(x=>x.id===patronCtx.ficheId);
+  if(!c||!f) return;
+  const groups = window._patronGroupsCache || [];
+  const keys = new Set();
+  groups.forEach(g=>(g.warnings||[]).forEach(w=>keys.add(w)));
+  let nb=0;
+  keys.forEach(k=>{
+    const el = document.getElementById('pmc_'+k);
+    if(el){
+      const v = parseFloat(el.value);
+      if(!isNaN(v) && v>0){ f.measurements[k]=v; nb++; }
+    }
+  });
+  if(nb>0){
+    saveDB();
+    toast('✔ '+nb+' mesure(s) enregistrée(s) sur la fiche.');
+    const cfg = GARMENT_PATTERN_MAP[f.garmentId];
+    renderPatronBody(c, f, cfg);
+  } else {
+    toast('Aucune valeur valide saisie.');
+  }
+}
+
 function renderPatronBody(c, f, cfg){
   const groups = buildPatronGroups(c, f);
   const body = document.getElementById('patronModalBody');
@@ -1719,6 +1776,7 @@ function renderPatronBody(c, f, cfg){
     <div style="margin-bottom:4px;"><b>${esc(c.nom)}</b> — ${esc(f.garmentLabel)} <span style="color:var(--ink-soft);">(${genreLabel(f.genre)}, ${f.style==='artisanal'?'Artisanal':'Moderne'})</span></div>
     <div class="patron-legend">— ligne de couture / coupe &nbsp;·&nbsp; <span style="color:#1d6fa5;">┄┄</span> pliure du tissu &nbsp;·&nbsp; <span style="color:#c0392b;">┈┈</span> valeur de couture</div>
     ${patronOptionsPanel(cfg, f)}
+    ${renderMesuresCorrection(groups)}
     <div id="patronPiecesWrap">${renderPatronPieces(groups)}</div>
     <div class="btn-row no-print" style="margin-top:14px; flex-wrap:wrap;">
       <button class="btn btn-secondary" onclick="patronExportSVG()">⬇ SVG</button>
