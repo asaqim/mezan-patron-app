@@ -497,7 +497,7 @@ const FIELD_DEFS = {
   ecart_poitrine:{fr:'Écart poitrine', ar:'المسافة بين الثديين'},
   taille:{fr:'Tour de taille', ar:'محيط الخصر'},
   bassin:{fr:'Tour de bassin', ar:'محيط الحوض'},
-  bras:{fr:'Tour de bras', ar:'محيط الذراع'},
+  bras:{fr:'Tour de bras', ar:'محيط الذراع / تركيز'},
   manche:{fr:'Longueur de manche', ar:'طول الكم'},
   poignet:{fr:'Tour de poignet', ar:'محيط الرسغ'},
   longueur_totale:{fr:'Longueur totale', ar:'الطول الكامل'},
@@ -1634,8 +1634,12 @@ function buildPatronGroups(client, fiche){
 
 /* ---------- rendu dans le modal ---------- */
 let patronCtx = null;
-const FIELD_LABEL_FR = {taille:'tour de taille',bassin:'tour de bassin',bras:'tour de bras',poignet:'tour de poignet',
-  cou:'tour de cou',cuisse:'tour de cuisse',genou:'tour de genou',cheville:'tour de cheville',manche:'longueur de manche'};
+// Libellés bilingues fr/ar des mesures estimées : on réutilise FIELD_DEFS (déjà fr+ar partout ailleurs dans Mezan)
+function fieldLabelBilingue(key){
+  const def = FIELD_DEFS[key];
+  if(def) return `${def.fr} <span class="ar">${def.ar}</span>`;
+  return esc(key);
+}
 
 function renderPatronPieces(groups){
   const scale=3.2;
@@ -1643,7 +1647,7 @@ function renderPatronPieces(groups){
   groups.forEach(g=>{
     html += `<h3 style="margin:14px 0 4px; color:var(--green-dark); font-size:.95rem;">${esc(g.label)}${g.labelAr?` <span class="ar" style="font-size:.78rem;font-weight:400;">${g.labelAr}</span>`:''}</h3>`;
     if(g.warnings.length){
-      html += `<div class="patron-warn">⚠️ Mesure(s) non saisie(s) dans la fiche, estimée(s) automatiquement : <span class="patron-est">${g.warnings.map(w=>FIELD_LABEL_FR[w]||w).join(', ')}</span>. Vérifiez sur le client si possible.</div>`;
+      html += `<div class="patron-warn">⚠️ Mesure(s) non saisie(s) dans la fiche, estimée(s) automatiquement : <span class="patron-est">${g.warnings.map(fieldLabelBilingue).join(' · ')}</span>. Vérifiez sur le client si possible.</div>`;
     }
     html += '<div class="patron-pieces">';
     g.pieces.forEach(piece=>{
